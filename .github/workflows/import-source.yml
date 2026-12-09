@@ -4,6 +4,7 @@ on:
     paths:
       - 'insurecore-source.tar.gz.b64'
       - '.github/workflows/import-source.yml'
+      - '.trigger-import'
 permissions:
   contents: write
 jobs:
@@ -16,7 +17,7 @@ jobs:
       - name: Restore project files
         run: |
           tar -xzf insurecore-source.tar.gz.b64 --no-same-owner
-          rm insurecore-source.tar.gz.b64
+          rm insurecore-source.tar.gz.b64 .trigger-import
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
