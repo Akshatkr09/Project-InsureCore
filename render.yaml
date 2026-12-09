@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy && npm run db:seed
+    buildCommand: npm install --no-audit --no-fund && npx prisma generate && npx prisma migrate resolve --applied 202612090001_init && npm run db:seed
     startCommand: npm run start:api
     healthCheckPath: /ready
     envVars:
@@ -13,8 +13,20 @@ services:
       - key: PORT
         value: 4000
       - key: WEB_ORIGIN
-        value: https://insurecore-web.vercel.app
+        value: https://insurecore-web-akshatkr09s-projects.vercel.app
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
+
+  - type: web
+    name: insurecore-analytics
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r analytics/requirements.txt
+    startCommand: uvicorn analytics.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
