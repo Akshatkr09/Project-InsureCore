@@ -1,0 +1,1 @@
+InsureCore — a focused educational insurance workflow platform. The complete implementation and deployment configuration are being added in the project workspace. See README for setup, demo roles, policy and claim lifecycle, security boundaries, testing and deployment notes. Synthetic data only; external payment, identity and document-storage integrations are not live.
