@@ -5,6 +5,7 @@ import {authenticate,allowRoles} from '../middleware/auth';
 import {badRequest,notFound,forbidden,conflict} from '../lib/errors';
 import {randomUUID} from 'node:crypto';
 const router=Router(); router.use(authenticate);
+const routeParam=(value:string|string[]|undefined):string=>Array.isArray(value)?(value[0]??''):(value??'');
 const quoteSchema=z.object({productId:z.string().min(1),insuredName:z.string().trim().min(2).max(100),insuredEmail:z.email(),insuredPhone:z.string().max(25).optional(),startDate:z.iso.date()});
 const issueSchema=z.object({quoteId:z.string().min(1)});
 router.get('/',async(req,res,next)=>{try{
@@ -32,7 +33,7 @@ router.post('/issue',async(req,res,next)=>{try{
  });res.json({data:result});
  }catch(e){next(e)}});
 router.post('/:id/renew',async(req,res,next)=>{try{
- const original=await prisma.policy.findUnique({where:{id:req.params.id}});if(!original)throw notFound('Policy not found.');if(original.userId!==req.user!.id&&!['AGENT','UNDERWRITER','ADMIN'].includes(req.user!.role))throw forbidden();
+ const original=await prisma.policy.findUnique({where:{id:routeParam(req.params.id)}});if(!original)throw notFound('Policy not found.');if(original.userId!==req.user!.id&&!['AGENT','UNDERWRITER','ADMIN'].includes(req.user!.role))throw forbidden();
  if(original.status!=='ACTIVE'&&original.status!=='EXPIRED')throw conflict('Only active or expired policies may be renewed.');
  const today=new Date();today.setUTCHours(0,0,0,0);const start=original.endDate>today?original.endDate:today;const end=new Date(start);end.setUTCFullYear(end.getUTCFullYear()+1);
  const renewed=await prisma.policy.create({data:{policyNumber:`IC-R-${randomUUID().slice(0,8).toUpperCase()}`,userId:original.userId,productId:original.productId,status:'ACTIVE',premium:original.premium,coverageLimit:original.coverageLimit,deductible:original.deductible,startDate:start,endDate:end,insuredName:original.insuredName,insuredEmail:original.insuredEmail,insuredPhone:original.insuredPhone,issuedAt:new Date()}});
@@ -40,10 +41,10 @@ router.post('/:id/renew',async(req,res,next)=>{try{
  }catch(e){next(e)}});
 router.post('/:id/endorsements',async(req,res,next)=>{try{
  const p=z.object({description:z.string().trim().min(10).max(1000)}).safeParse(req.body);if(!p.success)throw badRequest('Enter an endorsement description (10–1000 characters).');
- const policy=await prisma.policy.findUnique({where:{id:req.params.id}});if(!policy)throw notFound('Policy not found.');if(policy.userId!==req.user!.id&&!['AGENT','UNDERWRITER','ADMIN'].includes(req.user!.role))throw forbidden();if(policy.status!=='ACTIVE')throw conflict('Only active policies can be endorsed.');
+ const policy=await prisma.policy.findUnique({where:{id:routeParam(req.params.id)}});if(!policy)throw notFound('Policy not found.');if(policy.userId!==req.user!.id&&!['AGENT','UNDERWRITER','ADMIN'].includes(req.user!.role))throw forbidden();if(policy.status!=='ACTIVE')throw conflict('Only active policies can be endorsed.');
  const endorsement=await prisma.endorsement.create({data:{policyId:policy.id,description:p.data.description}});await prisma.auditEvent.create({data:{actorId:req.user!.id,entityType:'Endorsement',entityId:endorsement.id,action:'ENDORSEMENT_REQUESTED',details:{policyId:policy.id},requestId:req.requestId}});res.status(201).json({data:endorsement});
  }catch(e){next(e)}});
 router.patch('/endorsements/:endorsementId',allowRoles('UNDERWRITER','ADMIN'),async(req,res,next)=>{try{
- const p=z.object({status:z.enum(['APPROVED','REJECTED'])}).safeParse(req.body);if(!p.success)throw badRequest('Status must be APPROVED or REJECTED.');const x=await prisma.endorsement.findUnique({where:{id:req.params.endorsementId}});if(!x)throw notFound('Endorsement not found.');if(x.status!=='PENDING')throw conflict('This endorsement has already been reviewed.');const updated=await prisma.endorsement.update({where:{id:x.id},data:{status:p.data.status,reviewedAt:new Date()}});await prisma.auditEvent.create({data:{actorId:req.user!.id,entityType:'Endorsement',entityId:x.id,action:`ENDORSEMENT_${p.data.status}`,details:{},requestId:req.requestId}});res.json({data:updated});
+ const p=z.object({status:z.enum(['APPROVED','REJECTED'])}).safeParse(req.body);if(!p.success)throw badRequest('Status must be APPROVED or REJECTED.');const x=await prisma.endorsement.findUnique({where:{id:routeParam(req.params.endorsementId)}});if(!x)throw notFound('Endorsement not found.');if(x.status!=='PENDING')throw conflict('This endorsement has already been reviewed.');const updated=await prisma.endorsement.update({where:{id:x.id},data:{status:p.data.status,reviewedAt:new Date()}});await prisma.auditEvent.create({data:{actorId:req.user!.id,entityType:'Endorsement',entityId:x.id,action:`ENDORSEMENT_${p.data.status}`,details:{},requestId:req.requestId}});res.json({data:updated});
  }catch(e){next(e)}});
 export default router;
