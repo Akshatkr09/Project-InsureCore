@@ -1,0 +1,23 @@
+name: Import full InsureCore source
+on:
+  push:
+    paths:
+      - 'insurecore-source.tar.gz.b64'
+permissions:
+  contents: write
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Restore project files
+        run: |
+          base64 -d insurecore-source.tar.gz.b64 | tar -xz
+          rm insurecore-source.tar.gz.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: publish complete InsureCore application"
+          git push
