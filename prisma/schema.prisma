@@ -1,0 +1,145 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql" url = env("DATABASE_URL") }
+
+enum Role { POLICYHOLDER AGENT UNDERWRITER CLAIMS_OFFICER FINANCE_OFFICER ADMIN }
+enum PolicyStatus { QUOTED ACTIVE EXPIRED CANCELLED }
+enum ClaimStatus { SUBMITTED UNDER_REVIEW NEEDS_INFO APPROVED REJECTED APPEALED SETTLED }
+enum DocumentType { IDENTITY POLICY_DOCUMENT INCIDENT_PHOTO MEDICAL_BILL REPAIR_ESTIMATE OTHER }
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  role Role @default(POLICYHOLDER)
+  phone String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  policies Policy[]
+  claims Claim[] @relation("Claimant")
+  assignedClaims Claim[] @relation("ClaimAssignee")
+  auditEvents AuditEvent[]
+}
+
+model Product {
+  id String @id @default(cuid())
+  code String @unique
+  name String
+  description String
+  basePremium Decimal @db.Decimal(12,2)
+  coverageLimit Decimal @db.Decimal(14,2)
+  deductible Decimal @db.Decimal(12,2)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  policies Policy[]
+}
+
+model Policy {
+  id String @id @default(cuid())
+  policyNumber String @unique
+  userId String
+  productId String
+  status PolicyStatus @default(QUOTED)
+  premium Decimal @db.Decimal(12,2)
+  coverageLimit Decimal @db.Decimal(14,2)
+  deductible Decimal @db.Decimal(12,2)
+  startDate DateTime
+  endDate DateTime
+  insuredName String
+  insuredEmail String
+  insuredPhone String?
+  issuedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id])
+  product Product @relation(fields:[productId], references:[id])
+  claims Claim[]
+  endorsements Endorsement[]
+  @@index([userId, status])
+  @@index([endDate])
+}
+
+model Endorsement {
+  id String @id @default(cuid())
+  policyId String
+  description String
+  status String @default("PENDING")
+  requestedAt DateTime @default(now())
+  reviewedAt DateTime?
+  policy Policy @relation(fields:[policyId], references:[id])
+}
+
+model Claim {
+  id String @id @default(cuid())
+  claimNumber String @unique
+  policyId String
+  claimantId String
+  assignedToId String?
+  incidentDate DateTime
+  description String
+  requestedAmount Decimal @db.Decimal(14,2)
+  approvedAmount Decimal? @db.Decimal(14,2)
+  status ClaimStatus @default(SUBMITTED)
+  decisionNotes String?
+  appealReason String?
+  submittedAt DateTime @default(now())
+  reviewedAt DateTime?
+  settledAt DateTime?
+  settlementReference String? @unique
+  version Int @default(0)
+  policy Policy @relation(fields:[policyId], references:[id])
+  claimant User @relation("Claimant", fields:[claimantId], references:[id])
+  assignee User? @relation("ClaimAssignee", fields:[assignedToId], references:[id])
+  documents ClaimDocument[]
+  payments Payment[]
+  @@index([claimantId, status])
+  @@index([status, submittedAt])
+  @@index([policyId, incidentDate])
+}
+
+model ClaimDocument {
+  id String @id @default(cuid())
+  claimId String
+  uploadedById String
+  type DocumentType
+  fileName String
+  mimeType String
+  sizeBytes Int
+  storageKey String
+  createdAt DateTime @default(now())
+  claim Claim @relation(fields:[claimId], references:[id])
+  @@index([claimId])
+}
+
+model Payment {
+  id String @id @default(cuid())
+  claimId String
+  amount Decimal @db.Decimal(14,2)
+  reference String @unique
+  status String @default("RECORDED")
+  createdAt DateTime @default(now())
+  claim Claim @relation(fields:[claimId], references:[id])
+  @@unique([claimId])
+}
+
+model AuditEvent {
+  id String @id @default(cuid())
+  actorId String?
+  entityType String
+  entityId String
+  action String
+  details Json
+  requestId String?
+  createdAt DateTime @default(now())
+  actor User? @relation(fields:[actorId], references:[id])
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model IdempotencyKey {
+  id String @id @default(cuid())
+  key String @unique
+  scope String
+  response Json
+  createdAt DateTime @default(now())
+}

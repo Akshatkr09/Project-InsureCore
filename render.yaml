@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: insurecore-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy && npm run db:seed
+    startCommand: npm run start:api
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: WEB_ORIGIN
+        value: https://insurecore-web.vercel.app
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true

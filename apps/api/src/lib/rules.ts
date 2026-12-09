@@ -1,0 +1,3 @@
+export function isIncidentCovered(start:Date,end:Date,incident:Date){return incident>=start&&incident<=end}
+export function isValidSettlementAmount(requested:number,coverage:number,deductible:number,approved:number){return Number.isFinite(approved)&&approved>0&&approved<=requested&&approved<=coverage&&approved>=deductible}
+export function canTransitionClaim(from:string,to:string){const allowed:Record<string,string[]>={SUBMITTED:['UNDER_REVIEW','NEEDS_INFO','APPROVED','REJECTED'],UNDER_REVIEW:['NEEDS_INFO','APPROVED','REJECTED'],NEEDS_INFO:['UNDER_REVIEW','REJECTED'],REJECTED:['APPEALED'],APPEALED:['UNDER_REVIEW'],APPROVED:['SETTLED']};return allowed[from]?.includes(to)??false}
