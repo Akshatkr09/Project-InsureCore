@@ -15,7 +15,7 @@ jobs:
           persist-credentials: true
       - name: Restore project files
         run: |
-          base64 -d insurecore-source.tar.gz.b64 | tar -xz --no-same-owner
+          tar -xzf insurecore-source.tar.gz.b64 --no-same-owner
           rm insurecore-source.tar.gz.b64
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
